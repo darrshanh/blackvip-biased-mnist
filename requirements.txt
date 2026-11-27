@@ -1,0 +1,12 @@
+# Tested with Python 3.8, torch 2.4.1+cu121, torchvision 0.19.1 (install torch for your CUDA version from pytorch.org)
+torch
+torchvision
+transformers==4.26.0
+huggingface-hub==0.12.0
+ftfy
+regex
+numpy
+pillow
+matplotlib
+scikit-learn
+jupyter
