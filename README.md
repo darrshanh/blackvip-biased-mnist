@@ -4,7 +4,7 @@ A compact reproduction of **BlackVIP: Black-Box Visual Prompting for Robust Tran
 
 A frozen CLIP ViT-B/16 is used as a black box: only its output scores are read, and no gradients flow through it. A small **Coordinator** network generates an image-specific visual prompt that is added to each input image. The Coordinator is trained with zeroth-order optimisation (**SPSA** and **SPSA-GC**) on a 16-shot Colour-Biased MNIST task.
 
-Everything is in one notebook: [blackvip_biased_mnist.ipynb](blackvip_biased_mnist.ipynb).
+The results below come from one self-contained notebook: [blackvip_biased_mnist_fp32.ipynb](blackvip_biased_mnist_fp32.ipynb). [blackvip_biased_mnist.ipynb](blackvip_biased_mnist.ipynb) is an earlier, shorter half-precision version, kept for reference.
 
 ## Method
 
@@ -19,7 +19,8 @@ Everything is in one notebook: [blackvip_biased_mnist.ipynb](blackvip_biased_mni
 - **Task:** 10-class digit recognition. In training, the background colour matches the digit 80% of the time (ρ = 0.8); in the 10,000-image test set only 20% of the time (ρ = 0.2).
 - **Training data:** 16 images per class (160 images, the official repository's seed-1 split), batch size 32.
 - **Hyper-parameters:** from the official repository's Biased MNIST setting: a = 0.01, c = 0.01, α = 0.4, γ = 0.1, β = 0.9, ε = 1.0.
-- **Schedule:** 300 epochs (1,500 steps) per method. The paper's setting is 5,000 epochs, so this is a shortened reproduction.
+- **Schedule:** 1,000 epochs (5,000 steps) per method. The paper's setting is 5,000 epochs, so this is a shortened reproduction.
+- **Precision:** full precision (fp32).
 - **Fair comparison:** both methods start from the same Coordinator weights and use the same data order and perturbations.
 
 ## Results
@@ -28,23 +29,19 @@ Test accuracy on the full 10,000-image test set (ρ = 0.2):
 
 | Method | Test accuracy |
 |---|---|
-Test accuracy on the full 10,000-image test set (ρ = 0.2):
+| Zero-shot CLIP (no prompt) | 37.56% |
+| CLIP + untrained Coordinator | 39.73% |
+| BlackVIP, SPSA (1,000 epochs) | 54.67% |
+| BlackVIP, SPSA-GC (1,000 epochs) | **64.15%** |
 
-| Method | Test accuracy |
-|---|---|
-| Zero-shot CLIP (no prompt) | 37.77% |
-| CLIP + untrained Coordinator | 39.80% |
-| BlackVIP, SPSA (300 epochs) | 43.49% |
-| BlackVIP, SPSA-GC (300 epochs) | **47.35%** |
-
-Using only the black box's output scores, BlackVIP improves the frozen model by about 9.6 points. SPSA-GC learns faster and reaches a higher accuracy than plain SPSA under the same budget, as the paper reports.
+Using only the black box's output scores, BlackVIP improves the frozen model by about 26.6 points. SPSA-GC learns faster and reaches a higher accuracy than plain SPSA under the same budget, as the paper reports.
 
 The notebook also shows the training loss and accuracy curves, the generated prompts across training, per-class accuracy and confusion matrices.
 
 ## Notes
 
-- **Numerical precision limits learning here.** Following the official code, the black box runs in half precision (fp16). With these hyper-parameters, the loss difference between the two perturbed queries is about 10⁻³, close to fp16's rounding error on CLIP's output scores. Much of each gradient estimate is therefore noise. In tests, full precision (fp32) gave consistent loss differences, at about twice the cost per query, so fp32 is the most likely way to improve these results.
-- This is a shortened reproduction: 300 epochs instead of the paper's 5,000, with a single seed.
+- **Full precision.** The official code runs the black box in half precision (fp16). With these hyper-parameters, the loss difference between the two perturbed queries is about 10⁻³, close to fp16's rounding error on CLIP's output scores, which adds noise to the gradient estimate. This notebook therefore uses fp32, at a higher cost per query.
+- This is a shortened reproduction: 1,000 epochs instead of the paper's 5,000, with a single seed.
 
 ## How to run
 
@@ -59,11 +56,11 @@ The notebook also shows the training loss and accuracy curves, the generated pro
    The generator assigns colours randomly without a fixed seed, so regenerated images may be coloured differently from ours. The 16-shot split (`data_prep/train_16shot_seed1.json`) lists the image files used for training.
 3. Run the notebook from the repository root (or open it in Jupyter / VS Code and run all cells):
    ```
-   jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 blackvip_biased_mnist.ipynb
+   jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 blackvip_biased_mnist_fp32.ipynb
    ```
-   On Windows, `run_notebook.cmd` does the same. Pretrained CLIP and MAE weights download automatically on the first run. Training checkpoints are written to `output/`, and an interrupted run resumes from them.
+   Pretrained CLIP and MAE weights download automatically on the first run. Every run trains from scratch and saves its log, history and final weights to a new `output/fp32_run_<date>_<time>/` folder.
 
-On an RTX 4060 Laptop GPU (8 GB), the full run takes about 1 hour.
+On an RTX 4060 Laptop GPU (8 GB), the full run takes about 7 hours. Training time is capped at 3.5 hours per method, so slower hardware stops before 1,000 epochs.
 
 ## Credits
 
